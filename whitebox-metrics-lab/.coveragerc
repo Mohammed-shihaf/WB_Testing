@@ -1,0 +1,22 @@
+[run]
+source = src/whitebox_lab
+branch = True
+relative_files = True
+omit =
+    */tests/*
+    **/__main__.py
+
+[report]
+precision = 2
+show_missing = True
+fail_under = 62
+exclude_lines =
+    pragma: no cover
+    def __repr__
+    raise AssertionError
+    raise NotImplementedError
+    if __name__ == .__main__.:
+    if TYPE_CHECKING:
+
+[html]
+directory = reports/htmlcov

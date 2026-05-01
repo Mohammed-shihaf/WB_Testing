@@ -1,0 +1,62 @@
+name: White-box metrics lab
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  metrics:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: whitebox-metrics-lab
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: whitebox-metrics-lab/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -e .
+
+      - name: Create reports dir
+        run: mkdir -p reports notebooks
+
+      - name: Tests + coverage JSON/HTML
+        run: |
+          pytest --cov=src/whitebox_lab --cov-branch \
+            --cov-report=term-missing \
+            --cov-report=json:reports/coverage.json \
+            --cov-report=html:reports/htmlcov
+
+      - name: Radon cyclomatic complexity
+        run: radon cc src/whitebox_lab -j > reports/radon_cc.json
+
+      - name: Lizard maintainability/complexity
+        run: lizard src/whitebox_lab -o reports/lizard_report.txt
+
+      - name: Vulture dead code hints
+        run: vulture src/whitebox_lab > reports/vulture_dead_code.txt || true
+
+      - name: Metrics exporter (aggregation)
+        run: python -m whitebox_lab.metrics_exporter --reports-dir reports
+
+      - name: Mutmut (best-effort, may mutate working tree)
+        continue-on-error: true
+        run: mutmut run || true
+
+      - name: Upload reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: whitebox-metrics-reports
+          path: |
+            whitebox-metrics-lab/reports/*
